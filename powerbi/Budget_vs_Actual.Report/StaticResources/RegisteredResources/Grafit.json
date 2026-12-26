@@ -1,0 +1,78 @@
+{
+  "name": "Grafit",
+  "dataColors": [
+    "#8B7BFF",
+    "#5BA4FF",
+    "#F5B83D",
+    "#FF8FB1",
+    "#3DDC97",
+    "#C792EA",
+    "#FF8A65",
+    "#7FE0C8"
+  ],
+  "background": "#1C1F26",
+  "foreground": "#F4F5F7",
+  "tableAccent": "#8B7BFF",
+  "good": "#3DDC97",
+  "neutral": "#8D919C",
+  "bad": "#FF6B6B",
+  "textClasses": {
+    "label": {
+      "color": "#8D919C",
+      "fontFace": "Segoe UI"
+    },
+    "title": {
+      "color": "#F4F5F7",
+      "fontFace": "Segoe UI Semibold"
+    },
+    "callout": {
+      "color": "#F4F5F7",
+      "fontFace": "Segoe UI Semibold"
+    },
+    "header": {
+      "color": "#F4F5F7",
+      "fontFace": "Segoe UI Semibold"
+    }
+  },
+  "visualStyles": {
+    "*": {
+      "*": {
+        "background": [
+          {
+            "show": true,
+            "color": {
+              "solid": {
+                "color": "#1C1F26"
+              }
+            },
+            "transparency": 0
+          }
+        ]
+      }
+    },
+    "page": {
+      "*": {
+        "background": [
+          {
+            "color": {
+              "solid": {
+                "color": "#121419"
+              }
+            },
+            "transparency": 0
+          }
+        ],
+        "outspace": [
+          {
+            "color": {
+              "solid": {
+                "color": "#121419"
+              }
+            },
+            "transparency": 0
+          }
+        ]
+      }
+    }
+  }
+}
