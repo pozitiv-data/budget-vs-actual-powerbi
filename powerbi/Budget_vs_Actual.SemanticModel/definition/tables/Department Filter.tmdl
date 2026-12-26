@@ -1,0 +1,33 @@
+table 'Department Filter'
+	lineageTag: 804adecc-aaf1-4bdc-896c-6b7ff3efd34f
+
+	column Choice
+		dataType: string
+		lineageTag: 1df6b6cf-355e-49b2-bbd2-29c7a3fb7e96
+		summarizeBy: none
+		sourceColumn: [Choice]
+		sortByColumn: 'Choice No'
+
+	column 'Choice No'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 1193c70c-cdb0-4669-a090-5bfefcb8354c
+		summarizeBy: none
+		sourceColumn: [Choice No]
+
+	column Department
+		dataType: string
+		isHidden
+		lineageTag: a1e06143-7dca-4e28-b2bf-c74b2314c8e9
+		summarizeBy: none
+		sourceColumn: [Department]
+
+	partition 'Department Filter' = calculated
+		mode: import
+		source =
+				UNION(
+				    SELECTCOLUMNS('Department', "Choice", "All departments", "Choice No", 0, "Department", 'Department'[Department]),
+				    SELECTCOLUMNS('Department', "Choice", 'Department'[Department], "Choice No", RANKX('Department', 'Department'[Department], , ASC), "Department", 'Department'[Department])
+				)
+

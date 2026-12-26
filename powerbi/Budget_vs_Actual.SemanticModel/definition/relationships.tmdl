@@ -1,0 +1,39 @@
+relationship Department_Filter
+	toCardinality: many
+	fromColumn: Department.Department
+	toColumn: 'Department Filter'.Department
+
+relationship Cost_Filter
+	toCardinality: many
+	fromColumn: 'Cost Category'.'Cost Category'
+	toColumn: 'Cost Filter'.'Cost Category'
+
+relationship Date_Period
+	toCardinality: many
+	fromColumn: Date.Quarter
+	toColumn: Period.Quarter
+
+relationship Budget_Date
+	fromColumn: Budget.Month
+	toColumn: Date.Date
+
+relationship Actual_Date
+	fromColumn: Actual.Month
+	toColumn: Date.Date
+
+relationship Budget_Department
+	fromColumn: Budget.Department
+	toColumn: Department.Department
+
+relationship Actual_Department
+	fromColumn: Actual.Department
+	toColumn: Department.Department
+
+relationship Budget_Category
+	fromColumn: Budget.'Cost Category'
+	toColumn: 'Cost Category'.'Cost Category'
+
+relationship Actual_Category
+	fromColumn: Actual.'Cost Category'
+	toColumn: 'Cost Category'.'Cost Category'
+

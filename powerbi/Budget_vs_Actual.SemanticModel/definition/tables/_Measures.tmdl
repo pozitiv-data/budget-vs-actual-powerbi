@@ -1,0 +1,543 @@
+table _Measures
+	lineageTag: 7bf7ded7-5670-4ee8-bfc5-f5e40753e84d
+
+	/// Full plan for the selected period
+	measure Budget = SUM(Budget[Budget Amount])
+		formatString: \$#,0;-\$#,0;\$0
+		displayFolder: 1 Main
+		lineageTag: 9f840489-bc3b-44ee-a27a-db96abfe4e3f
+
+	/// Actual spend for the selected period
+	measure Actual = SUM(Actual[Actual Amount])
+		formatString: \$#,0;-\$#,0;\$0
+		displayFolder: 1 Main
+		lineageTag: 3099c74c-7e8f-47de-9143-1cc5380bd560
+
+	/// Latest month with actuals in the selected year
+	measure 'Last Actual Month' = CALCULATE(MAX(Actual[Month]), REMOVEFILTERS(), VALUES('Date'[Year]))
+		formatString: mmm yyyy
+		displayFolder: 4 Helpers
+		lineageTag: bcf93d9e-bd68-466e-91d4-626cc7fc6166
+
+	/// Plan for the months that already have actuals
+	measure 'Budget to Date' = CALCULATE([Budget], KEEPFILTERS('Date'[Has Actual] = TRUE()))
+		formatString: \$#,0;-\$#,0;\$0
+		displayFolder: 1 Main
+		lineageTag: d5416e12-08e5-4f3c-9f71-907b1a6c236c
+
+	/// Actual spend in months that have a plan
+	measure 'Actual With Budget' = CALCULATE([Actual], KEEPFILTERS('Date'[Has Budget] = TRUE()))
+		formatString: \$#,0;-\$#,0;\$0
+		displayFolder: 1 Main
+		lineageTag: e3687dac-a44a-4592-9160-38ccfae7e3a2
+
+	/// Actual spend in months with no plan, kept out of the variance
+	measure 'Actual Without Budget' = CALCULATE([Actual], KEEPFILTERS('Date'[Has Budget] = FALSE()))
+		formatString: \$#,0;-\$#,0;\$0
+		displayFolder: 1 Main
+		lineageTag: 4f64b901-af12-4c6b-81db-d704c3f6473a
+
+	/// Actual minus plan, only months that have both. Plus = overspend
+	measure Variance =
+			VAR B = [Budget to Date]
+			VAR A = [Actual With Budget]
+			RETURN
+			    IF(NOT (ISBLANK(A) && ISBLANK(B)), A - B)
+		formatString: +\$#,0;-\$#,0;\$0
+		displayFolder: 1 Main
+		lineageTag: 844b0947-f7a4-4ad2-92c7-4f4523ae351f
+
+	measure 'Variance %' = DIVIDE([Variance], [Budget to Date])
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: 1 Main
+		lineageTag: 03f10990-990b-4811-bba7-ce36d4c1a784
+
+	/// Share of the full plan already spent
+	measure 'Budget Used %' = DIVIDE([Actual With Budget], [Budget])
+		formatString: 0.0%
+		displayFolder: 1 Main
+		lineageTag: 748bcd4b-4094-4f59-b2c2-6bcd28d493d5
+
+	measure 'Budget YTD' = CALCULATE([Budget], DATESYTD('Date'[Date]), REMOVEFILTERS(Period))
+		formatString: \$#,0;-\$#,0;\$0
+		displayFolder: 2 Year to date
+		lineageTag: 1831fc82-ffc3-48ca-ae89-c3f47abca225
+
+	measure 'Actual YTD' =
+			IF(
+			    MIN('Date'[Date]) <= [Last Actual Month],
+			    CALCULATE([Actual], DATESYTD('Date'[Date]), REMOVEFILTERS(Period))
+			)
+		formatString: \$#,0;-\$#,0;\$0
+		displayFolder: 2 Year to date
+		lineageTag: fb214843-d53b-4fbd-8d0f-a7b2c338241e
+
+	/// Running overspend since January
+	measure 'Variance YTD' =
+			IF(
+			    MIN('Date'[Date]) <= [Last Actual Month],
+			    CALCULATE([Variance], DATESYTD('Date'[Date]), REMOVEFILTERS(Period))
+			)
+		formatString: +\$#,0;-\$#,0;\$0
+		displayFolder: 2 Year to date
+		lineageTag: 9eb83510-b60a-4ef9-921b-e3a2b142e3fd
+
+	measure 'Departments Over Budget' = COUNTROWS(FILTER(VALUES(Department[Department]), [Variance] > 0)) + 0
+		formatString: 0
+		displayFolder: 3 Counts
+		lineageTag: c95c52fb-456f-4298-b6e6-746132632ea8
+
+	measure 'Months Loaded' = COUNTROWS(FILTER(VALUES('Date'[Month Start]), NOT ISBLANK([Actual]))) + 0
+		formatString: 0
+		displayFolder: 3 Counts
+		lineageTag: 62483b3c-331a-4923-8dc2-9dfc3b8efb10
+
+	/// Months that have both plan and actuals
+	measure 'Months Compared' = COUNTROWS(FILTER(VALUES('Date'[Month Start]), NOT ISBLANK([Variance]))) + 0
+		formatString: 0
+		displayFolder: 3 Counts
+		lineageTag: 41768fdf-780e-4298-a07f-c1244759e73d
+
+	measure 'Months Over Budget' = COUNTROWS(FILTER(VALUES('Date'[Month Start]), [Variance] > 0)) + 0
+		formatString: 0
+		displayFolder: 3 Counts
+		lineageTag: 30ab6b76-0dfa-4248-b259-4c9799adabba
+
+	/// Variance in thousands of dollars, for the bar chart
+	measure 'Variance K' = DIVIDE([Variance], 1000)
+		formatString: \$#,0"K";-\$#,0"K";\$0
+		displayFolder: 4 Helpers
+		lineageTag: 0be40fd9-65eb-454f-a7ad-ea581bc0e6a7
+
+	/// Bar label text, always in English format
+	measure 'Variance Label' =
+			VAR V = [Variance]
+			VAR Txt = IF(ABS(V) < 999.5, FORMAT(ABS(V), "$0", "en-US"), FORMAT(ABS(V) / 1000, "$#,0", "en-US") & "K")
+			RETURN
+			    IF(NOT ISBLANK(V), IF(V < 0, "-", "+") & Txt)
+		displayFolder: 4 Helpers
+		lineageTag: 7a491f1a-0d3a-4514-986a-1d14f5238a48
+
+	measure 'Variance Color' = IF([Variance] > 0, "#FF6B6B", "#3DDC97")
+		displayFolder: 4 Helpers
+		lineageTag: 7bb17c8d-6074-4a3b-9499-91a9ffafa8d9
+
+	/// Page title and filter captions
+	measure 'SVG Header' =
+			VAR Y1 = YEAR(MIN('Date'[Date]))
+			VAR SvgAll =
+			    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1824 96' width='1824' height='96' font-family='Segoe UI, sans-serif'>"
+			        & "<text x='0' y='55' font-size='36' font-weight='700' fill='#F4F5F7'>Budget vs Actual</text>"
+			        & "<text x='0' y='83' font-size='16' fill='#9BA0AB'>" & IF(ISBLANK([Variance]), "Actual spend in " & Y1 & ", no budget yet  ", "Where the " & Y1 & IF([Variance] > 0, " overspend", " savings") & " came from  ") & UNICHAR(183) & "  demo data</text>"
+			        & "<g font-size='14' fill='#9BA0AB'><text x='968' y='16'>Year</text><text x='1140' y='16'>Period</text><text x='1472' y='16'>Department</text><text x='1654' y='16'>Cost category</text></g>"
+			        & "<g fill='#1C1F26' stroke='#2A2D36' stroke-width='1.5'><rect x='952' y='23' width='160' height='46' rx='23'/><rect x='1124' y='23' width='320' height='46' rx='23'/><rect x='1456' y='23' width='170' height='46' rx='23'/><rect x='1638' y='23' width='185' height='46' rx='23'/></g></svg>"
+			RETURN
+			    "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(SvgAll, "%", "%25"), "#", "%23")
+		displayFolder: 5 SVG
+		lineageTag: 1e65a665-1b70-4727-a36a-de009bb5a24d
+		dataCategory: ImageUrl
+
+	/// Cumulative and monthly variance
+	measure 'SVG Running Overspend' =
+			VAR CardFill = "1"
+			VAR T0 = ADDCOLUMNS(VALUES('Date'[Month Start]), "@v", [Variance], "@a", [Actual])
+			VAR T1 =
+			    ADDCOLUMNS(
+			        T0,
+			        "@i", RANKX(T0, 'Date'[Month Start], , ASC, DENSE),
+			        "@c", VAR m = 'Date'[Month Start] RETURN SUMX(FILTER(T0, 'Date'[Month Start] <= m), [@v])
+			    )
+			VAR L = FILTER(T1, NOT ISBLANK([@v]))
+			VAR U = FILTER(T1, NOT ISBLANK([@a]) && ISBLANK([@v]))
+			VAR N = COUNTROWS(T0)
+			VAR Hi = MAX(0, MAX(MAXX(L, [@v]), MAXX(L, [@c])))
+			VAR Lo = MIN(0, MIN(MINX(L, [@v]), MINX(L, [@c])))
+			VAR Span = Hi - Lo
+			VAR Raw = MAX(Span, 1) / 3
+			VAR Mag = POWER(10, INT(LOG10(Raw)))
+			VAR Step = Mag * SWITCH(TRUE(), Raw / Mag <= 1, 1, Raw / Mag <= 2, 2, Raw / Mag <= 5, 5, 10)
+			VAR K = DIVIDE(144, Span)
+			VAR Y0 = 106 + Hi * K
+			VAR Slot = 1124 / N
+			VAR BarW = MIN(Slot * 0.32, 60)
+			VAR LastI = MAXX(L, [@i])
+			VAR LastC = MAXX(FILTER(L, [@i] = LastI), [@c])
+			VAR LastX = 80 + Slot * (LastI - 0.5)
+			VAR LastY = Y0 - LastC * K
+			VAR LastV = MAXX(FILTER(L, [@i] = LastI), [@v])
+			-- the label stands right of the last point if there is room, otherwise above the point and its bar
+			VAR LabelX = IF(LastI = N, LastX - 14, LastX + 14)
+			VAR LabelY = IF(LastI = N, MIN(LastY, Y0 - MAX(LastV, 0) * K) - 10, LastY + 5)
+			VAR Tone = IF(LastC > 0, "#FF6B6B", "#3DDC97")
+			VAR Grid =
+			    CONCATENATEX(
+			        GENERATESERIES(TRUNC(Lo / Step), TRUNC(Hi / Step), 1),
+			        VAR yy = FORMAT(Y0 - [Value] * Step * K, "0.0", "en-US")
+			        RETURN
+			            "<line x1='80' x2='1204' y1='" & yy & "' y2='" & yy & "' stroke='" & IF([Value] = 0, "#8D919C", "#2A2D36") & "'/><text x='72' y='" & FORMAT(Y0 - [Value] * Step * K + 5, "0.0", "en-US") & "' text-anchor='end'>"
+			                & FORMAT([Value] * Step / 1000, IF(Step < 1000, "0.0", "#,0"), "en-US") & "K</text>",
+			        ""
+			    )
+			VAR Pts = CONCATENATEX(L, FORMAT(80 + Slot * ([@i] - 0.5), "0.0", "en-US") & "," & FORMAT(Y0 - [@c] * K, "0.0", "en-US"), " ", [@i], ASC)
+			VAR AreaPts = FORMAT(80 + Slot * 0.5, "0.0", "en-US") & "," & FORMAT(Y0, "0.0", "en-US") & " " & Pts & " " & FORMAT(LastX, "0.0", "en-US") & "," & FORMAT(Y0, "0.0", "en-US")
+			VAR Bars =
+			    CONCATENATEX(
+			        L,
+			        VAR xx = 80 + Slot * ([@i] - 0.5)
+			        VAR hh = ABS([@v]) * K
+			        RETURN
+			            "<rect x='" & FORMAT(xx - BarW / 2, "0.0", "en-US") & "' y='" & FORMAT(IF([@v] > 0, Y0 - hh, Y0), "0.0", "en-US") & "' width='" & FORMAT(BarW, "0.0", "en-US") & "' height='" & FORMAT(hh, "0.0", "en-US")
+			                & "' fill='" & IF([@v] > 0, "#FF6B6B", "#3DDC97") & "'/>"
+			                & IF([@v] <= -500, "<text x='" & FORMAT(xx, "0.0", "en-US") & "' y='" & FORMAT(Y0 + hh + 16, "0.0", "en-US") & "' font-size='14' font-weight='700' text-anchor='middle' fill='#3DDC97'>" & UNICHAR(8722) & FORMAT(ABS([@v]) / 1000, "#,0", "en-US") & "K</text>"),
+			        "", [@i], ASC
+			    )
+			VAR NoPlanMarks = CONCATENATEX(U, "<text x='" & FORMAT(80 + Slot * ([@i] - 0.5), "0.0", "en-US") & "' y='" & FORMAT(Y0 - 8, "0.0", "en-US") & "' font-size='14' text-anchor='middle' fill='#F5B83D'>no budget</text>", "", [@i], ASC)
+			VAR Months = CONCATENATEX(T1, "<text x='" & FORMAT(80 + Slot * ([@i] - 0.5), "0.0", "en-US") & "' y='286'>" & FORMAT('Date'[Month Start], "MMM", "en-US") & "</text>", "", [@i], ASC)
+			VAR SvgFrame =
+			    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1244 300' width='1244' height='300' font-family='Segoe UI, sans-serif'><rect x='1' y='1' width='1242' height='298' rx='16' fill='#1C1F26' fill-opacity='" & CardFill & "' stroke='#2A2D36' stroke-width='1.5'/>"
+			        & "<text x='30' y='47' font-size='19' font-weight='600' fill='#F4F5F7'>Running overspend through the year</text>"
+			        & "<text x='30' y='70' font-size='14' fill='#9BA0AB'>Area = cumulative variance, $K " & UNICHAR(183) & " bars = each month's result</text>"
+			        & "<rect x='773' y='34' width='13' height='13' rx='3' fill='#FF6B6B' fill-opacity='0.5' stroke='#FF6B6B'/><rect x='923' y='34' width='13' height='13' rx='3' fill='#FF6B6B'/><rect x='1073' y='34' width='13' height='13' rx='3' fill='#3DDC97'/>"
+			        & "<g font-size='14' fill='#9BA0AB'><text x='794' y='46'>Cumulative</text><text x='944' y='46'>Month over</text><text x='1094' y='46'>Month under</text></g>"
+			VAR SvgMain =
+			    NoPlanMarks & "<g font-size='14' fill='#9BA0AB'>" & Grid & "</g><polygon points='" & AreaPts & "' fill='" & Tone & "' fill-opacity='0.2'/>" & Bars
+			        & "<polyline points='" & Pts & "' fill='none' stroke='" & Tone & "' stroke-width='4' stroke-linejoin='round'/>"
+			        & "<circle cx='" & FORMAT(LastX, "0.0", "en-US") & "' cy='" & FORMAT(LastY, "0.0", "en-US") & "' r='6' fill='" & Tone & "' stroke='#1C1F26' stroke-width='2'/>"
+			        & "<text x='" & FORMAT(LabelX, "0.0", "en-US") & "' y='" & FORMAT(LabelY, "0.0", "en-US") & "' font-size='17' font-weight='700' text-anchor='" & IF(LastI = N, "end", "start") & "' fill='#F4F5F7'>" & IF(LastC < 0, UNICHAR(8722), "+") & IF(ABS(LastC) < 999.5, FORMAT(ABS(LastC), "$0", "en-US"), FORMAT(ABS(LastC) / 1000, "$#,0", "en-US") & "K") & "</text>"
+			        & "<g font-size='14' text-anchor='middle' fill='#9BA0AB'>" & Months & "</g>"
+			VAR SvgNone = "<text x='622' y='170' font-size='16' text-anchor='middle' fill='#9BA0AB'>No data for this selection</text>"
+			VAR sYear = YEAR(MIN('Date'[Date]))
+			VAR SvgNoPlan = "<text x='622' y='165' font-size='19' font-weight='600' text-anchor='middle' fill='#F5B83D'>No budget for " & sYear & " yet</text><text x='622' y='192' font-size='16' text-anchor='middle' fill='#9BA0AB'>Variance will appear after Budget_" & sYear & ".xlsx is added</text>"
+			VAR SvgAll = SvgFrame & IF(NOT ISEMPTY(L), SvgMain, IF(NOT ISEMPTY(U), SvgNoPlan, SvgNone)) & "</svg>"
+			RETURN
+			    "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(SvgAll, "%", "%25"), "#", "%23")
+		displayFolder: 5 SVG
+		lineageTag: a2ae01e8-cea9-4cc8-b99c-0a313144ff22
+		dataCategory: ImageUrl
+
+	/// Card for the department in the current filter
+	measure 'SVG Department Card' =
+			VAR sName = SELECTEDVALUE(Department[Department])
+			VAR A = [Actual With Budget]
+			VAR X = [Actual Without Budget]
+			VAR B = [Budget to Date]
+			VAR V = [Variance]
+			VAR Used = DIVIDE(A, B)
+			VAR Tone = IF(V > 0, "#FF6B6B", "#3DDC97")
+			VAR CardFill = "1"
+			VAR NoPlan = ISBLANK(B) && X > 0
+			VAR Shown = IF(NoPlan, X, A)
+			VAR AText = IF(Shown >= 999500, FORMAT(Shown / 1000000, "$0.00", "en-US") & "M", FORMAT(Shown / 1000, "$#,0", "en-US") & "K")
+			VAR BText = IF(B >= 999500, FORMAT(B / 1000000, "$0.00", "en-US") & "M", FORMAT(B / 1000, "$#,0", "en-US") & "K")
+			VAR PText = FORMAT([Variance %], "+0.0%;-0.0%;0.0%", "en-US")
+			-- plan/actual strip: 331 px wide, the plan mark sits at 1 / ScaleMax
+			VAR ScaleMax = MAX(1.12, Used * 1.02)
+			VAR PlanX = 331 / ScaleMax
+			VAR UsedX = PlanX * Used
+			-- monthly mini chart: bars = actual, line = plan, both start at zero
+			VAR T0 = ADDCOLUMNS(VALUES('Date'[Month Start]), "@a", [Actual], "@b", [Budget])
+			VAR T1 = ADDCOLUMNS(T0, "@i", RANKX(T0, 'Date'[Month Start], , ASC, DENSE))
+			VAR N = COUNTROWS(T0)
+			VAR Top1 = MAX(MAXX(T0, [@a]), MAXX(T0, [@b]))
+			VAR Slot = 308 / N
+			VAR BarW = MIN(Slot * 0.6, 40)
+			VAR K = DIVIDE(132, Top1)
+			VAR Bars =
+			    CONCATENATEX(
+			        FILTER(T1, [@a] > 0),
+			        "<rect x='" & FORMAT(35 + Slot * ([@i] - 0.5) - BarW / 2, "0.0", "en-US") & "' y='" & FORMAT(274 - [@a] * K, "0.0", "en-US")
+			            & "' width='" & FORMAT(BarW, "0.0", "en-US") & "' height='" & FORMAT([@a] * K, "0.0", "en-US")
+			            & "' fill='" & IF(ISBLANK([@b]), "#8D919C", IF([@a] > [@b], "#FF6B6B", "#3DDC97")) & "' fill-opacity='0.9'/>",
+			        "", [@i], ASC
+			    )
+			VAR PlanLine =
+			    CONCATENATEX(
+			        FILTER(T1, [@b] > 0),
+			        VAR yy = FORMAT(274 - [@b] * K, "0.0", "en-US")
+			        RETURN FORMAT(35 + Slot * ([@i] - 1), "0.0", "en-US") & "," & yy & " " & FORMAT(35 + Slot * [@i], "0.0", "en-US") & "," & yy,
+			        " ", [@i], ASC
+			    )
+			VAR Letters =
+			    CONCATENATEX(
+			        T1,
+			        "<text x='" & FORMAT(35 + Slot * ([@i] - 0.5), "0.0", "en-US") & "' y='292'>" & LEFT(FORMAT('Date'[Month Start], "MMM", "en-US"), IF(N > 6, 1, 3)) & "</text>",
+			        "", [@i], ASC
+			    )
+			VAR SvgFrame = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 378 302' width='378' height='302' font-family='Segoe UI, sans-serif'><rect x='1' y='1' width='376' height='300' rx='16' fill='#1C1F26' fill-opacity='" & CardFill & "' stroke='#2A2D36' stroke-width='1.5'/>"
+			VAR SvgTitle = "<text x='24' y='41' font-size='19' font-weight='600' fill='#F4F5F7'>" & SUBSTITUTE(sName, "&", "&amp;") & "</text>"
+			VAR SvgMonths = Bars & "<polyline points='" & PlanLine & "' fill='none' stroke='#8B7BFF' stroke-width='2.5'/><g font-size='14' text-anchor='middle' fill='#9BA0AB'>" & Letters & "</g>"
+			VAR SvgNoPlan =
+			    "<rect x='266' y='20' width='88' height='28' rx='14' fill='#F5B83D' fill-opacity='0.15' stroke='#F5B83D' stroke-opacity='0.3'/><text x='310' y='39' font-size='14' font-weight='700' text-anchor='middle' fill='#F5B83D'>No budget</text>"
+			        & "<text x='24' y='87' font-size='30' font-weight='700' fill='#F4F5F7'>" & AText & "<tspan dx='14' font-size='14' font-weight='400' fill='#9BA0AB'>actual only</tspan></text><rect x='23' y='101' width='331' height='10' rx='5' fill='#2D303A'/>" & SvgMonths
+			VAR SvgMain =
+			    "<rect x='266' y='20' width='88' height='28' rx='14' fill='" & Tone & "' fill-opacity='0.2' stroke='" & Tone & "' stroke-opacity='0.3'/>"
+			        & "<text x='310' y='39' font-size='14' font-weight='700' text-anchor='middle' fill='" & Tone & "'>" & PText & "</text>"
+			        & "<text x='24' y='87' font-size='30' font-weight='700' fill='#F4F5F7'>" & AText & "<tspan dx='14' font-size='14' font-weight='400' fill='#9BA0AB'>of " & BText & " plan</tspan></text>"
+			        & "<rect x='23' y='101' width='331' height='10' rx='5' fill='#2D303A'/>"
+			        & "<rect x='23' y='101' width='" & FORMAT(UsedX, "0", "en-US") & "' height='10' rx='5' fill='" & Tone & "'/>"
+			        & "<rect x='" & FORMAT(22 + PlanX, "0", "en-US") & "' y='96' width='2' height='20' fill='#FFFFFF'/>"
+			        & SvgMonths
+			VAR SvgNone = "<text x='189' y='160' font-size='16' text-anchor='middle' fill='#9BA0AB'>No data for this selection</text>"
+			VAR SvgAll = SvgFrame & SvgTitle & IF(NOT ISBLANK(B), SvgMain, IF(NoPlan, SvgNoPlan, SvgNone)) & "</svg>"
+			RETURN
+			    "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(SvgAll, "%", "%25"), "#", "%23")
+		displayFolder: 5 SVG
+		lineageTag: d0aa70d4-6d18-49c8-a9db-0281a04f2fa0
+		dataCategory: ImageUrl
+
+	/// Card of department number 1 by overspend
+	measure 'SVG Department 1' =
+			-- department number 1 by Variance % (worst first); the rest of the drawing is in [SVG Department Card]
+			VAR Place = 1
+			-- without a plan there is no variance, so departments go by actual spend
+			VAR T = ADDCOLUMNS(ALL(Department[Department]), "@p", CALCULATE(COALESCE([Variance %], -99 + DIVIDE([Actual], CALCULATE([Actual], REMOVEFILTERS(Department)), 0)), REMOVEFILTERS('Department Filter')))
+			VAR Pick = TOPN(1, TOPN(Place, T, [@p], DESC, Department[Department], ASC), [@p], ASC, Department[Department], DESC)
+			VAR sDept = MAXX(Pick, Department[Department])
+			VAR Chosen = sDept IN VALUES(Department[Department])
+			VAR Pic = CALCULATE([SVG Department Card], Department[Department] = sDept, REMOVEFILTERS('Department Filter'))
+			RETURN
+			    IF(
+			        COUNTROWS(T) >= Place,
+			        -- departments left out by the filter stay visible but dimmed
+			        IF(Chosen, Pic, SUBSTITUTE(Pic, "<svg ", "<svg opacity='0.3' "))
+			    )
+		displayFolder: 5 SVG
+		lineageTag: 560ed182-72a9-49c9-a59a-247448a9c241
+		dataCategory: ImageUrl
+
+	/// Card of department number 2 by overspend
+	measure 'SVG Department 2' =
+			-- department number 2 by Variance % (worst first); the rest of the drawing is in [SVG Department Card]
+			VAR Place = 2
+			-- without a plan there is no variance, so departments go by actual spend
+			VAR T = ADDCOLUMNS(ALL(Department[Department]), "@p", CALCULATE(COALESCE([Variance %], -99 + DIVIDE([Actual], CALCULATE([Actual], REMOVEFILTERS(Department)), 0)), REMOVEFILTERS('Department Filter')))
+			VAR Pick = TOPN(1, TOPN(Place, T, [@p], DESC, Department[Department], ASC), [@p], ASC, Department[Department], DESC)
+			VAR sDept = MAXX(Pick, Department[Department])
+			VAR Chosen = sDept IN VALUES(Department[Department])
+			VAR Pic = CALCULATE([SVG Department Card], Department[Department] = sDept, REMOVEFILTERS('Department Filter'))
+			RETURN
+			    IF(
+			        COUNTROWS(T) >= Place,
+			        -- departments left out by the filter stay visible but dimmed
+			        IF(Chosen, Pic, SUBSTITUTE(Pic, "<svg ", "<svg opacity='0.3' "))
+			    )
+		displayFolder: 5 SVG
+		lineageTag: d391563a-7d3c-4051-9a13-e80bf14f4ce2
+		dataCategory: ImageUrl
+
+	/// Card of department number 3 by overspend
+	measure 'SVG Department 3' =
+			-- department number 3 by Variance % (worst first); the rest of the drawing is in [SVG Department Card]
+			VAR Place = 3
+			-- without a plan there is no variance, so departments go by actual spend
+			VAR T = ADDCOLUMNS(ALL(Department[Department]), "@p", CALCULATE(COALESCE([Variance %], -99 + DIVIDE([Actual], CALCULATE([Actual], REMOVEFILTERS(Department)), 0)), REMOVEFILTERS('Department Filter')))
+			VAR Pick = TOPN(1, TOPN(Place, T, [@p], DESC, Department[Department], ASC), [@p], ASC, Department[Department], DESC)
+			VAR sDept = MAXX(Pick, Department[Department])
+			VAR Chosen = sDept IN VALUES(Department[Department])
+			VAR Pic = CALCULATE([SVG Department Card], Department[Department] = sDept, REMOVEFILTERS('Department Filter'))
+			RETURN
+			    IF(
+			        COUNTROWS(T) >= Place,
+			        -- departments left out by the filter stay visible but dimmed
+			        IF(Chosen, Pic, SUBSTITUTE(Pic, "<svg ", "<svg opacity='0.3' "))
+			    )
+		displayFolder: 5 SVG
+		lineageTag: 9b4d2dff-41e0-4c52-9665-2b4be3f290f2
+		dataCategory: ImageUrl
+
+	/// Card of department number 4 by overspend
+	measure 'SVG Department 4' =
+			-- department number 4 by Variance % (worst first); the rest of the drawing is in [SVG Department Card]
+			VAR Place = 4
+			-- without a plan there is no variance, so departments go by actual spend
+			VAR T = ADDCOLUMNS(ALL(Department[Department]), "@p", CALCULATE(COALESCE([Variance %], -99 + DIVIDE([Actual], CALCULATE([Actual], REMOVEFILTERS(Department)), 0)), REMOVEFILTERS('Department Filter')))
+			VAR Pick = TOPN(1, TOPN(Place, T, [@p], DESC, Department[Department], ASC), [@p], ASC, Department[Department], DESC)
+			VAR sDept = MAXX(Pick, Department[Department])
+			VAR Chosen = sDept IN VALUES(Department[Department])
+			VAR Pic = CALCULATE([SVG Department Card], Department[Department] = sDept, REMOVEFILTERS('Department Filter'))
+			RETURN
+			    IF(
+			        COUNTROWS(T) >= Place,
+			        -- departments left out by the filter stay visible but dimmed
+			        IF(Chosen, Pic, SUBSTITUTE(Pic, "<svg ", "<svg opacity='0.3' "))
+			    )
+		displayFolder: 5 SVG
+		lineageTag: d902d036-11b8-4d19-8ad2-f72b5cbe5623
+		dataCategory: ImageUrl
+
+	/// Card of department number 5 by overspend
+	measure 'SVG Department 5' =
+			-- department number 5 by Variance % (worst first); the rest of the drawing is in [SVG Department Card]
+			VAR Place = 5
+			-- without a plan there is no variance, so departments go by actual spend
+			VAR T = ADDCOLUMNS(ALL(Department[Department]), "@p", CALCULATE(COALESCE([Variance %], -99 + DIVIDE([Actual], CALCULATE([Actual], REMOVEFILTERS(Department)), 0)), REMOVEFILTERS('Department Filter')))
+			VAR Pick = TOPN(1, TOPN(Place, T, [@p], DESC, Department[Department], ASC), [@p], ASC, Department[Department], DESC)
+			VAR sDept = MAXX(Pick, Department[Department])
+			VAR Chosen = sDept IN VALUES(Department[Department])
+			VAR Pic = CALCULATE([SVG Department Card], Department[Department] = sDept, REMOVEFILTERS('Department Filter'))
+			RETURN
+			    IF(
+			        COUNTROWS(T) >= Place,
+			        -- departments left out by the filter stay visible but dimmed
+			        IF(Chosen, Pic, SUBSTITUTE(Pic, "<svg ", "<svg opacity='0.3' "))
+			    )
+		displayFolder: 5 SVG
+		lineageTag: b3b3e41f-d4a6-4790-bb21-7d720416ef11
+		dataCategory: ImageUrl
+
+	/// Card of department number 6 by overspend
+	measure 'SVG Department 6' =
+			-- department number 6 by Variance % (worst first); the rest of the drawing is in [SVG Department Card]
+			VAR Place = 6
+			-- without a plan there is no variance, so departments go by actual spend
+			VAR T = ADDCOLUMNS(ALL(Department[Department]), "@p", CALCULATE(COALESCE([Variance %], -99 + DIVIDE([Actual], CALCULATE([Actual], REMOVEFILTERS(Department)), 0)), REMOVEFILTERS('Department Filter')))
+			VAR Pick = TOPN(1, TOPN(Place, T, [@p], DESC, Department[Department], ASC), [@p], ASC, Department[Department], DESC)
+			VAR sDept = MAXX(Pick, Department[Department])
+			VAR Chosen = sDept IN VALUES(Department[Department])
+			VAR Pic = CALCULATE([SVG Department Card], Department[Department] = sDept, REMOVEFILTERS('Department Filter'))
+			RETURN
+			    IF(
+			        COUNTROWS(T) >= Place,
+			        -- departments left out by the filter stay visible but dimmed
+			        IF(Chosen, Pic, SUBSTITUTE(Pic, "<svg ", "<svg opacity='0.3' "))
+			    )
+		displayFolder: 5 SVG
+		lineageTag: 6dfbe0e8-63da-482b-acc6-644785907446
+		dataCategory: ImageUrl
+
+	/// Panel with category legend
+	measure 'SVG Cost Categories' =
+			VAR CardFill = "1"
+			VAR A = [Actual]
+			VAR AText = IF(A >= 999500, FORMAT(A / 1000000, "$0.00", "en-US") & "M", FORMAT(A / 1000, "$#,0", "en-US") & "K")
+			VAR T0 = FILTER(ADDCOLUMNS(SUMMARIZE('Cost Category', 'Cost Category'[Cost Category], 'Cost Category'[Color]), "@a", [Actual], "@v", [Variance]), [@a] > 0)
+			VAR T1 = TOPN(8, ADDCOLUMNS(T0, "@i", RANKX(T0, [@a], , DESC, DENSE)), [@a], DESC)
+			VAR Rows1 =
+			    CONCATENATEX(
+			        T1,
+			        VAR yy = FORMAT(77 + 28 * [@i], "0", "en-US")
+			        RETURN
+			            "<rect x='289' y='" & FORMAT(65 + 28 * [@i], "0", "en-US") & "' width='13' height='13' rx='3' fill='" & 'Cost Category'[Color] & "'/>"
+			                & "<text x='310' y='" & yy & "' fill='#F4F5F7'>" & SUBSTITUTE('Cost Category'[Cost Category], "&", "&amp;") & "</text>"
+			                & "<text x='539' y='" & yy & "' text-anchor='end' fill='#9BA0AB'>" & FORMAT(DIVIDE([@a], A), "0%", "en-US") & "</text>"
+			                & "<text x='620' y='" & yy & "' text-anchor='end' font-weight='700' fill='" & IF(ISBLANK([@v]), "#9BA0AB", IF([@v] > 0, "#FF6B6B", "#3DDC97")) & "'>" & IF(ISBLANK([@v]), UNICHAR(8212), IF([@v] < 0, UNICHAR(8722), "+") & IF(ABS([@v]) < 999.5, FORMAT(ABS([@v]), "$0", "en-US"), FORMAT(ABS([@v]) / 1000, "$#,0", "en-US") & "K")) & "</text>",
+			        "", [@i], ASC
+			    )
+			VAR SvgAll =
+			    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 642 623' width='642' height='623' font-family='Segoe UI, sans-serif'><rect x='1' y='1' width='640' height='621' rx='16' fill='#1C1F26' fill-opacity='" & CardFill & "' stroke='#2A2D36' stroke-width='1.5'/>"
+			        & "<text x='28' y='43' font-size='19' font-weight='600' fill='#F4F5F7'>Cost categories</text><text x='28' y='66' font-size='14' fill='#9BA0AB'>Share of actual spend and variance</text>"
+			        & IF(
+			            ISBLANK(A),
+			            "<text x='321' y='200' font-size='16' text-anchor='middle' fill='#9BA0AB'>No data for this selection</text>",
+			            "<text x='143' y='200' font-size='22' font-weight='700' text-anchor='middle' fill='#F4F5F7'>" & AText & "</text><text x='143' y='222' font-size='14' text-anchor='middle' fill='#9BA0AB'>actual</text><g font-size='14'>" & Rows1 & "</g>"
+			        )
+			        & "<text x='28' y='358' font-size='16' font-weight='600' fill='#F4F5F7'>Variance by category, $K</text>"
+			        & IF(NOT ISBLANK(A) && ISBLANK([Variance]), "<text x='321' y='480' font-size='16' text-anchor='middle' fill='#F5B83D'>No budget to compare with</text>", "") & "</svg>"
+			RETURN
+			    "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(SvgAll, "%", "%25"), "#", "%23")
+		displayFolder: 5 SVG
+		lineageTag: e1c9e215-21d2-42f4-8606-c58cfefcaaf1
+		dataCategory: ImageUrl
+
+	/// Hover card for a cost category
+	measure 'SVG Cost Tooltip' =
+			VAR A = [Actual]
+			VAR B = [Budget to Date]
+			VAR V = [Variance]
+			VAR Share = DIVIDE(A, CALCULATE([Actual], REMOVEFILTERS('Cost Category')))
+			VAR sName = SELECTEDVALUE('Cost Category'[Cost Category], "All costs")
+			VAR Tone = IF(V > 0, "#FF6B6B", "#3DDC97")
+			VAR SvgAll =
+			    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 160' width='300' height='160' font-family='Segoe UI, sans-serif' font-size='14' fill='#9BA0AB'><rect width='300' height='160' fill='#1C1F26'/>"
+			        & "<rect x='18' y='19' width='13' height='13' rx='3' fill='" & SELECTEDVALUE('Cost Category'[Color], "#8D919C") & "'/><text x='40' y='32' font-size='16' font-weight='600' fill='#F4F5F7'>" & SUBSTITUTE(sName, "&", "&amp;") & "</text>"
+			        & "<text x='18' y='64'>Actual</text><text x='18' y='88'>Plan</text><text x='18' y='112'>Variance</text><text x='18' y='136'>Share of actual</text>"
+			        & "<g text-anchor='end' font-weight='600' fill='#F4F5F7'><text x='282' y='64'>" & FORMAT(A, "$#,0", "en-US") & "</text><text x='282' y='88'>" & IF(ISBLANK(B), "no budget", FORMAT(B, "$#,0", "en-US")) & "</text>"
+			        & "<text x='282' y='112' fill='" & Tone & "'>" & IF(ISBLANK(V), UNICHAR(8212), IF(V < 0, UNICHAR(8722), "+") & FORMAT(ABS(V), "$#,0", "en-US") & " (" & FORMAT([Variance %], "+0.0%;-0.0%;0.0%", "en-US") & ")") & "</text><text x='282' y='136'>" & FORMAT(Share, "0.0%", "en-US") & "</text></g></svg>"
+			RETURN
+			    "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(SvgAll, "%", "%25"), "#", "%23")
+		displayFolder: 5 SVG
+		lineageTag: 4bb13b07-2a88-4507-8e46-cb2fc19972d1
+		dataCategory: ImageUrl
+
+	/// Year-end variance card drawn as an image
+	measure 'SVG KPI Card' =
+			VAR A = [Actual With Budget]
+			VAR X = [Actual Without Budget]
+			VAR B = [Budget to Date]
+			VAR V = [Variance]
+			VAR Used = DIVIDE(A, B)
+			VAR Red = "#FF6B6B"
+			VAR Green = "#3DDC97"
+			VAR Tone = IF(V > 0, Red, Green)
+			VAR Minus = UNICHAR(8722)
+			VAR Dot = "  " & UNICHAR(183) & "  "
+			VAR LastMonth = [Last Actual Month]
+			VAR Sel = SELECTEDVALUE(Period[Period], "FY")
+			VAR XText = IF(X >= 999500, FORMAT(X / 1000000, "$0.00", "en-US") & "M", FORMAT(X / 1000, "$#,0", "en-US") & "K")
+			VAR XMonths = COUNTROWS(FILTER(VALUES('Date'[Month Start]), NOT ISBLANK([Actual Without Budget])))
+			VAR Heading = IF(Sel <> "FY", Sel & " VARIANCE", IF(MONTH(LastMonth) = 12, "YEAR-END VARIANCE", "VARIANCE TO DATE"))
+			VAR VText = IF(V < 0, Minus, "+") & IF(ABS(V) >= 999500, FORMAT(ABS(V) / 1000000, "$0.00", "en-US") & "M", IF(ABS(V) < 999.5, FORMAT(ABS(V), "$0", "en-US"), FORMAT(ABS(V) / 1000, "$#,0", "en-US") & "K"))
+			VAR BText = IF(B >= 999500, FORMAT(B / 1000000, "$0.00", "en-US") & "M", FORMAT(B / 1000, "$#,0", "en-US") & "K")
+			VAR AText = IF(A >= 999500, FORMAT(A / 1000000, "$0.00", "en-US") & "M", FORMAT(A / 1000, "$#,0", "en-US") & "K")
+			VAR PText = IF(V > 0, UNICHAR(9650), UNICHAR(9660)) & " " & FORMAT(ABS([Variance %]), "0.0%", "en-US")
+			-- bar: 500 px wide, the plan (100%) sits at 1 / ScaleMax of the width
+			VAR ScaleMax = MAX(1.08, Used * 1.03)
+			VAR PlanX = 500 / ScaleMax
+			VAR UsedX = PlanX * Used
+			VAR Px = "0"
+			VAR MonthTable =
+			    FILTER(
+			        ADDCOLUMNS(VALUES('Date'[Month Start]), "@v", IF(NOT ISBLANK([Actual]), [Variance])),
+			        NOT ISBLANK([@v])
+			    )
+			VAR WorstV = MAXX(MonthTable, [@v])
+			VAR BestV = MINX(MonthTable, [@v])
+			VAR WorstM = MINX(FILTER(MonthTable, [@v] = WorstV), 'Date'[Month Start])
+			VAR BestM = MINX(FILTER(MonthTable, [@v] = BestV), 'Date'[Month Start])
+			VAR WorstText = FORMAT(WorstM, "MMM", "en-US") & "  " & IF(WorstV < 0, Minus, "+") & IF(ABS(WorstV) < 999.5, FORMAT(ABS(WorstV), "$0", "en-US"), FORMAT(ABS(WorstV) / 1000, "$#,0", "en-US") & "K")
+			VAR BestText = FORMAT(BestM, "MMM", "en-US") & "  " & IF(BestV < 0, Minus, "+") & IF(ABS(BestV) < 999.5, FORMAT(ABS(BestV), "$0", "en-US"), FORMAT(ABS(BestV) / 1000, "$#,0", "en-US") & "K")
+			VAR SvgCard = "<rect x='1' y='1' width='558' height='298' rx='16' fill='#1C1F26' fill-opacity='" & "1" & "' stroke='#2A2D36' stroke-width='1.5'/>"
+			VAR SvgHead = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 560 300' width='560' height='300' font-family='Segoe UI, sans-serif'>" & SvgCard
+			VAR SvgBody =
+			    "<text x='30' y='45' font-size='14' font-weight='600' fill='#9BA0AB'>" & Heading & "</text>"
+			        & "<text x='30' y='124' font-size='66' font-weight='700' fill='" & Tone & "'>" & VText
+			        & "<tspan dx='24' dy='-9' font-size='23'>" & PText & "</tspan></text>"
+			        & "<text x='30' y='156' font-size='16' fill='#9BA0AB' xml:space='preserve'>" & IF(V > 0, "over", "under") & " a " & BText & " budget" & Dot & "actual " & AText & "</text>"
+			        & "<clipPath id='c'><rect x='30' y='185' width='500' height='18' rx='9'/></clipPath>"
+			        & "<clipPath id='u'><rect x='30' y='185' width='" & FORMAT(UsedX, Px, "en-US") & "' height='18' rx='9'/></clipPath>"
+			        & "<rect x='30' y='185' width='500' height='18' rx='9' fill='#2D303A'/>"
+			        & "<g clip-path='url(#u)'><rect x='30' y='185' width='500' height='18' fill='" & Red & "'/>"
+			        & "<rect x='30' y='185' width='" & FORMAT(PlanX, Px, "en-US") & "' height='18' fill='#8B7BFF'/></g>"
+			        & "<rect x='" & FORMAT(29 + PlanX, Px, "en-US") & "' y='178' width='3' height='32' fill='#FFFFFF'/>"
+			        & "<text x='530' y='230' font-size='14' text-anchor='end' fill='#F4F5F7'>Budget 100%</text>"
+			        & "<g font-size='14' fill='#9BA0AB'><text x='30' y='261'>Months over</text><text x='202' y='261'>Worst month</text><text x='374' y='261'>Best month</text></g>"
+			        & "<g font-size='17' font-weight='700' xml:space='preserve'><text x='30' y='286' fill='" & IF([Months Over Budget] > 0, Red, Green) & "'>" & [Months Over Budget] & " / " & [Months Compared] & "</text>"
+			        & "<text x='202' y='286' fill='" & IF(WorstV > 0, Red, Green) & "'>" & WorstText & "</text>"
+			        & "<text x='374' y='286' fill='" & IF(BestV > 0, Red, Green) & "'>" & BestText & "</text></g>"
+			-- months that have actuals but no plan are never mixed into the variance
+			VAR SvgNote = IF(X > 0, "<text x='30' y='230' font-size='14' fill='#F5B83D'>Not compared: " & XText & " without a budget</text>", "")
+			VAR SvgNoPlan =
+			    "<text x='30' y='45' font-size='14' font-weight='600' fill='#F5B83D'>" & YEAR(LastMonth) & " ACTUAL SPEND " & UNICHAR(183) & " NO BUDGET YET</text>"
+			        & "<text x='30' y='124' font-size='66' font-weight='700' fill='#F4F5F7'>" & XText & "</text>"
+			        & "<text x='30' y='156' font-size='16' fill='#9BA0AB'>spent in " & XMonths & IF(XMonths = 1, " month", " months") & " without a plan to compare with</text>"
+			        & "<rect x='30' y='185' width='500' height='18' rx='9' fill='#2D303A'/>"
+			        & "<text x='30' y='261' font-size='14' fill='#9BA0AB'>Last month loaded</text><text x='30' y='286' font-size='17' font-weight='700' fill='#F4F5F7'>" & FORMAT(LastMonth, "MMM yyyy", "en-US") & "</text>"
+			VAR SvgEmpty = "<text x='280' y='155' font-size='16' text-anchor='middle' fill='#9BA0AB'>No data for this selection</text>"
+			VAR SvgAll = SvgHead & IF(NOT ISBLANK(B), SvgBody & SvgNote, IF(X > 0, SvgNoPlan, SvgEmpty)) & "</svg>"
+			RETURN
+			    "data:image/svg+xml;utf8," & SUBSTITUTE(SUBSTITUTE(SvgAll, "%", "%25"), "#", "%23")
+		displayFolder: 5 SVG
+		lineageTag: a4edd804-2aab-40e5-9426-ed5ba6b04dce
+		dataCategory: ImageUrl
+
+	column Value
+		dataType: int64
+		isHidden
+		lineageTag: 7c55418c-073d-48d2-ae7f-ff9459606012
+		summarizeBy: none
+		sourceColumn: [Value]
+
+	partition _Measures = calculated
+		mode: import
+		source = ROW("Value", 1)
+

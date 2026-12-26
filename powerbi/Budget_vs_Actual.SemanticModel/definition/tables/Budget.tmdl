@@ -1,0 +1,63 @@
+table Budget
+	lineageTag: 436531ff-5714-4921-b887-2aefe8b005b2
+
+	column Month
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-mm-dd
+		lineageTag: 8f9ca9f8-93e6-4f84-83b5-bc94e87c6e33
+		summarizeBy: none
+		sourceColumn: Month
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column Department
+		dataType: string
+		isHidden
+		lineageTag: 1c808deb-14d5-4290-96e1-042b83f2c70c
+		summarizeBy: none
+		sourceColumn: Department
+
+	column 'Cost Category'
+		dataType: string
+		isHidden
+		lineageTag: 4e33fc40-7f73-43d7-aaa0-e408bbe80125
+		summarizeBy: none
+		sourceColumn: Cost Category
+
+	column 'Budget Amount'
+		dataType: decimal
+		isHidden
+		formatString: \$#,0.00
+		lineageTag: 94ccd733-939e-4153-b8b0-c450a9646f0b
+		summarizeBy: none
+		sourceColumn: Budget Amount
+
+	partition Budget = m
+		mode: import
+		source =
+				let
+				    // every Budget_YYYY.xlsx next to the "actuals" folder; the year comes from the file name
+				    Source = Folder.Contents(DataFolder),
+				    Named = Table.SelectRows(Source, each Text.StartsWith([Name], "Budget_", Comparer.OrdinalIgnoreCase) and Text.Length([Name]) = 16 and Text.Lower([Extension]) = ".xlsx"),
+				    WithYear = Table.AddColumn(Named, "FileYear", each try Number.FromText(Text.Middle([Name], 7, 4), "en-US") otherwise null, Int64.Type),
+				    YearFiles = Table.SelectRows(WithYear, each [FileYear] <> null),
+				    ReadFile = (content as binary, fileYear as number) as table =>
+				        let
+				            Book = Excel.Workbook(content, null, true),
+				            Sheet = Book{[Item = "Budget", Kind = "Sheet"]}[Data],
+				            Promoted = Table.PromoteHeaders(Sheet, [PromoteAllScalars = true]),
+				            Selected = Table.SelectColumns(Promoted, {"Month", "Department", "Cost Category", "Budget"}),
+				            Dated = Table.TransformColumnTypes(Selected, {{"Month", type date}}, "en-US")
+				        in
+				            Table.TransformColumns(Dated, {{"Month", each if _ = null then null else #date(fileYear, Date.Month(_), 1), type date}}),
+				    Tables = Table.AddColumn(YearFiles, "Rows", each ReadFile(Binary.Buffer([Content]), [FileYear]))[Rows],
+				    Combined = Table.Combine(Tables, {"Month", "Department", "Cost Category", "Budget"}),
+				    Typed = Table.TransformColumnTypes(Combined, {{"Month", type date}, {"Department", type text}, {"Cost Category", type text}, {"Budget", Currency.Type}}, "en-US"),
+				    Trimmed = Table.TransformColumns(Typed, {{"Department", Text.Trim, type text}, {"Cost Category", Text.Trim, type text}}),
+				    NoBlanks = Table.SelectRows(Trimmed, each [Month] <> null and [Budget] <> null),
+				    MonthStart = Table.TransformColumns(NoBlanks, {{"Month", Date.StartOfMonth, type date}}),
+				    Renamed = Table.RenameColumns(MonthStart, {{"Budget", "Budget Amount"}})
+				in
+				    Renamed
+

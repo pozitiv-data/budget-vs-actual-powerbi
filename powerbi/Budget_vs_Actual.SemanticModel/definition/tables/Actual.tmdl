@@ -1,0 +1,63 @@
+table Actual
+	lineageTag: 7cb754b0-a7b8-477d-9c2d-5b775da52f1c
+
+	column Month
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-mm-dd
+		lineageTag: 25b59eed-d4fa-4a58-86bb-5c2d96cee3a5
+		summarizeBy: none
+		sourceColumn: Month
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column Department
+		dataType: string
+		isHidden
+		lineageTag: aecc2202-3651-4d21-87dd-c929c8addc56
+		summarizeBy: none
+		sourceColumn: Department
+
+	column 'Cost Category'
+		dataType: string
+		isHidden
+		lineageTag: fc832eff-ad11-4111-9468-3c7b7b5a2fc2
+		summarizeBy: none
+		sourceColumn: Cost Category
+
+	column 'Actual Amount'
+		dataType: decimal
+		isHidden
+		formatString: \$#,0.00
+		lineageTag: af2b5c4b-b94d-448e-b699-a84a809f07a3
+		summarizeBy: none
+		sourceColumn: Actual Amount
+
+	partition Actual = m
+		mode: import
+		source =
+				let
+				    Source = Folder.Files(DataFolder & "\actuals"),
+				    // only files named Actual_YYYY-MM.xlsx: skips Excel temp files and accidental copies
+				    Named = Table.SelectRows(Source, each Text.StartsWith([Name], "Actual_", Comparer.OrdinalIgnoreCase) and Text.Length([Name]) = 19 and Text.Lower([Extension]) = ".xlsx"),
+				    // the month comes from the file name, not from the rows inside
+				    WithMonth = Table.AddColumn(Named, "FileMonth", each try #date(Number.FromText(Text.Middle([Name], 7, 4), "en-US"), Number.FromText(Text.Middle([Name], 12, 2), "en-US"), 1) otherwise null, type date),
+				    MonthlyFiles = Table.SelectRows(WithMonth, each [FileMonth] <> null),
+				    ReadFile = (content as binary, fileMonth as date) as table =>
+				        let
+				            Book = Excel.Workbook(content, null, true),
+				            Sheet = Book{[Item = "Actual", Kind = "Sheet"]}[Data],
+				            Promoted = Table.PromoteHeaders(Sheet, [PromoteAllScalars = true]),
+				            Selected = Table.SelectColumns(Promoted, {"Department", "Cost Category", "Actual"})
+				        in
+				            Table.AddColumn(Selected, "Month", each fileMonth, type date),
+				    Tables = Table.AddColumn(MonthlyFiles, "Rows", each ReadFile(Binary.Buffer([Content]), [FileMonth]))[Rows],
+				    Combined = Table.Combine(Tables, {"Month", "Department", "Cost Category", "Actual"}),
+				    Typed = Table.TransformColumnTypes(Combined, {{"Month", type date}, {"Department", type text}, {"Cost Category", type text}, {"Actual", Currency.Type}}, "en-US"),
+				    Trimmed = Table.TransformColumns(Typed, {{"Department", Text.Trim, type text}, {"Cost Category", Text.Trim, type text}}),
+				    NoBlanks = Table.SelectRows(Trimmed, each [Month] <> null and [Actual] <> null),
+				    MonthStart = Table.TransformColumns(NoBlanks, {{"Month", Date.StartOfMonth, type date}}),
+				    Renamed = Table.RenameColumns(MonthStart, {{"Actual", "Actual Amount"}})
+				in
+				    Renamed
+

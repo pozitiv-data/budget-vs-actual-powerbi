@@ -1,0 +1,6 @@
+/// Folder that holds the Budget_YYYY.xlsx files and the "actuals" subfolder (no trailing backslash)
+expression DataFolder = "P:\PowerBI\Budget_vs_Actual\Budget_vs_Actual_dani\Budget_vs_Actual" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: ad2a2e5b-53ae-45de-9850-8193270500f4
+
+	annotation PBI_ResultType = Text
+

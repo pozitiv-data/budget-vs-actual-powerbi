@@ -1,0 +1,130 @@
+{
+  "version": "1.1.0",
+  "diagrams": [
+    {
+      "ordinal": 0,
+      "scrollPosition": {
+        "x": 0,
+        "y": 50.826343082066735
+      },
+      "nodes": [
+        {
+          "location": {
+            "x": 1368.7402177409181,
+            "y": 294.95020026198171
+          },
+          "nodeIndex": "_Measures",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 626.55084572814474,
+            "y": 420.49564252092955
+          },
+          "nodeIndex": "Actual",
+          "size": {
+            "height": 176,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 626.07370956313912,
+            "y": 649.22021010952562
+          },
+          "nodeIndex": "Budget",
+          "size": {
+            "height": 176,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 82.941774083034488,
+            "y": 474.32825936000933
+          },
+          "nodeIndex": "Cost Category",
+          "size": {
+            "height": 128,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 339.18905907337233,
+            "y": 687.90040052396341
+          },
+          "nodeIndex": "Cost Filter",
+          "size": {
+            "height": 152,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 850.55343540674107,
+            "y": 98.320735362451956
+          },
+          "nodeIndex": "Date",
+          "size": {
+            "height": 272,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 50,
+            "y": 91.9032461670688
+          },
+          "nodeIndex": "Department",
+          "size": {
+            "height": 200,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 339.24792425253167,
+            "y": 269.54231412073642
+          },
+          "nodeIndex": "Department Filter",
+          "size": {
+            "height": 152,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1134.7402177409183,
+            "y": -50
+          },
+          "nodeIndex": "Period",
+          "size": {
+            "height": 152,
+            "width": 234
+          },
+          "zIndex": 0
+        }
+      ],
+      "name": "Усі таблиці",
+      "zoomValue": 89.192590520569482,
+      "pinKeyFieldsToTop": false,
+      "showExtraHeaderInfo": false,
+      "hideKeyFieldsWhenCollapsed": false,
+      "tablesLocked": false
+    }
+  ],
+  "selectedDiagram": "Усі таблиці",
+  "defaultDiagram": "Усі таблиці"
+}

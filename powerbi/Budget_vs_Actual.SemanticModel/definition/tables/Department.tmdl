@@ -1,0 +1,19 @@
+table Department
+	lineageTag: 44c4fa79-0057-4b0d-b053-6bd04fae2912
+
+	column Department
+		dataType: string
+		lineageTag: 008b7bba-9e82-4255-ba6e-36071239021e
+		summarizeBy: none
+		sourceColumn: [Department]
+
+	partition Department = calculated
+		mode: import
+		source =
+				DISTINCT(
+				    UNION(
+				        SELECTCOLUMNS(Budget, "Department", Budget[Department]),
+				        SELECTCOLUMNS(Actual, "Department", Actual[Department])
+				    )
+				)
+

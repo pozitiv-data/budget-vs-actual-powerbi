@@ -1,0 +1,29 @@
+table 'Cost Category'
+	lineageTag: aa075a86-39a3-445a-9607-ad68c1f3bc08
+
+	column 'Cost Category'
+		dataType: string
+		lineageTag: e45e6b3e-97ee-498f-ad63-af0b36766785
+		summarizeBy: none
+		sourceColumn: [Cost Category]
+
+	column Color
+		dataType: string
+		isHidden
+		lineageTag: 3ebf699f-fa16-4033-8063-b44ebf6519fe
+		summarizeBy: none
+		sourceColumn: [Color]
+
+	partition 'Cost Category' = calculated
+		mode: import
+		source =
+				ADDCOLUMNS(
+				    DISTINCT(
+				        UNION(
+				            SELECTCOLUMNS(Budget, "Cost Category", Budget[Cost Category]),
+				            SELECTCOLUMNS(Actual, "Cost Category", Actual[Cost Category])
+				        )
+				    ),
+				    "Color", SWITCH([Cost Category], "Salaries", "#8B7BFF", "Office & Rent", "#5BA4FF", "Software & Licenses", "#F5B83D", "Advertising", "#FF8FB1", "Consulting", "#3DDC97", "Travel", "#C792EA", "Equipment", "#FF8A65", "Training", "#7FE0C8", "#8D919C")
+				)
+

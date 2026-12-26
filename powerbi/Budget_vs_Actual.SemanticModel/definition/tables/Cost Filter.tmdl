@@ -1,0 +1,33 @@
+table 'Cost Filter'
+	lineageTag: 8452a8fb-ea02-48e5-ae78-2f7091463f86
+
+	column Choice
+		dataType: string
+		lineageTag: 074eced6-86dc-4c4e-914f-8cdb152ee28d
+		summarizeBy: none
+		sourceColumn: [Choice]
+		sortByColumn: 'Choice No'
+
+	column 'Choice No'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 41c78d5d-cc6b-48e8-aa51-05d393b04ad7
+		summarizeBy: none
+		sourceColumn: [Choice No]
+
+	column 'Cost Category'
+		dataType: string
+		isHidden
+		lineageTag: b27e9b7e-c92f-47d1-adf0-b4636d90851b
+		summarizeBy: none
+		sourceColumn: [Cost Category]
+
+	partition 'Cost Filter' = calculated
+		mode: import
+		source =
+				UNION(
+				    SELECTCOLUMNS('Cost Category', "Choice", "All costs", "Choice No", 0, "Cost Category", 'Cost Category'[Cost Category]),
+				    SELECTCOLUMNS('Cost Category', "Choice", 'Cost Category'[Cost Category], "Choice No", RANKX('Cost Category', 'Cost Category'[Cost Category], , ASC), "Cost Category", 'Cost Category'[Cost Category])
+				)
+
