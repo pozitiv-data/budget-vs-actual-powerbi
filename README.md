@@ -81,4 +81,4 @@ budget-vs-actual-powerbi/
 
 ## About
 
-Built by Rostyslav Zielov, a Power BI and Excel automation specialist from Ukraine. I turn manual spreadsheet reports into dashboards that update themselves.
+Built by a Power BI and Excel automation specialist from Ukraine. I turn manual spreadsheet reports into dashboards that update themselves.
