@@ -63,7 +63,7 @@ A PDF export of the report is in [docs/Budget_vs_Actual.pdf](docs/Budget_vs_Actu
 1. Install [Power BI Desktop](https://powerbi.microsoft.com/desktop/) (free).
 2. Download or clone this repository.
 3. Open `powerbi/Budget_vs_Actual.pbip` in Power BI Desktop.
-4. If Power BI asks for the data folder, set the file path parameter to the `data` folder of this repository and press **Refresh**.
+4. In Power BI Desktop go to **Transform data → Edit parameters**, set **DataFolder** to the full path of the `data` folder of this repository (no trailing backslash) and press **Refresh**.
 
 ## Repository structure
 
